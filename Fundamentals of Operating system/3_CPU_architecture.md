@@ -1,11 +1,12 @@
 # CPU Execution Cycle
 
-CPU works in Fetch -> Decode -> Execute -> Write back
+#### CPU works in Fetch -> Decode -> Execute -> Write back
 
 ## ALU
 
 The ALU executes the current instruction.<br>
-At the hardware level, everything reduces to logic gates. The ALU does not understand high-level "add" instructions, the CU decodes the machine instruction and tells the ALU which gate operations to perform.
+At the hardware level, everything reduces to logic gates.<br>
+The ALU does not understand high-level "add" instructions, the CU decodes the machine instruction and tells the ALU which gate operations to perform.
 
 ## Control Unit (CU)
 
@@ -24,15 +25,16 @@ Cache lookups (`L1` → `L2` → `L3` → main memory)
 
 Registers are the fastest storage in the entire computing hierarchy, Modern CPUs use 64-bit registers(8 bytes per register).<br>
 Types of Registers are:<br>
-Program Counter (PC): points to the next instruction to fetch.<br>
-Instruction Register (IR): holds the currently executing instruction<br>
-Stack Pointer (SP) and Base Pointer (BP): track the call stack<br>
-General-Purpose Registers: temporary storage for computation.
+* **Program Counter (PC)**: points to the next instruction to fetch.<br>
+* **Instruction Register (IR)**: holds the currently executing instruction<br>
+* **Stack Pointer (SP) and Base Pointer (BP)**: track the call stack<br>
+* **General-Purpose Registers**: temporary storage for computation.
 
 ## Cache Hierarchy (L1, L2, L3)
 
-Accessing main memory costs ~100 nanoseconds. The cache hierarchy exists to reduce how often you pay that cost.<br>
-L1-I(Instruction), L1-D(Data), L2 cache exists per core.<br>
+Accessing main memory costs ~100 nanoseconds. <br>
+The cache hierarchy exists to reduce how often you pay that cost.<br>
+L1-I(Instruction), L1-D(Data) and L2 cache exists per core.<br>
 L3 is shared across all cores.
 
 L1 is split into instruction and data caches primarily so the CPU can fetch instructions and access data simultaneously.
@@ -53,10 +55,17 @@ Access to the system bus and DRAM
 
 ## Hyperthreading or SMT
 
-Hyperthreading presents one physical core as two logical cores to the OS. What it actually does: duplicate only the registers (the per-thread state), but share everything else — ALU, MMU, caches.<br>
-A context switch between processes primarily means swapping out registers: the program counter, stack pointer, base pointer, and general-purpose registers. The core's actual execution units (ALU, FPU, cache) stay the same.<br>
-So Intel's insight was: add a second set of registers per core (essentially just memory, cheap to add), and let two threads run "simultaneously" on the same physical core, each with their own register state, but sharing L1-I and L1-D cache, L2 cache, ALU, CU.<br>
-When one thread cannot use certain resources, for example, while waiting for data from memory—the other thread can use some of the available capacity. Both threads may also execute during the same CPU cycle using different execution units.<br>
+Hyperthreading presents one physical core as two logical cores to the OS.<br>
+What it actually does: duplicate only the registers (the per-thread state), but share everything else — ALU, MMU, caches.<br>
+
+A context switch between processes primarily means swapping out registers, the program counter, stack pointer, base pointer, and general-purpose registers. <br>
+The core's actual execution units (ALU, FPU, cache) stay the same.<br>
+
+So Intel's insight was: add a second set of registers per core (essentially just memory, cheap to add),<br>
+and let two threads run "simultaneously" on the same physical core, each with their own register state, but sharing L1-I and L1-D cache, L2 cache, ALU, CU.<br>
+
+When one thread cannot use certain resources, for example, while waiting for data from memory, <br>
+the other thread can use some of the available capacity. Both threads may also execute during the same CPU cycle using different execution units.<br>
 This improves total throughput, but it does not double performance because the logical threads still compete for shared resources.
 
 Hyper-threading is not always a win. The two logical threads share the L1 and L2 caches.<br>

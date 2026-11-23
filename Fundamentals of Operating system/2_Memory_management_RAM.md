@@ -20,17 +20,22 @@ General Used RAM.
 
 ## How capacitor stores bit?
 
-A capacitor stores electrical charge. If charge is above a threshold → bit is 1. Below threshold → bit is 0. <br>But capacitors discharge naturally over time (milliseconds), So the 0 or 1 stored in it can eventually become incorrect.<br>
+A capacitor stores electrical charge. <br>
+If charge is above a threshold → bit is `1`. <br>
+Below threshold → bit is `0`. <br>
+But capacitors discharge naturally over time (milliseconds), So the 0 or 1 stored in it can eventually become incorrect.<br>
 So in every few milliseconds, every capacitor must be refreshed.<br>
--> Read the capacitor, this drains it completely.<br>
--> Buffer the value in sense amplifier.<br>
--> Write value back to capacitor with full charge.<br>
-Who triggers refresh? DRAM controller handles this.
+* Read the capacitor, this drains it completely.<br>
+* Buffer the value in sense amplifier.<br>
+* Write value back to capacitor with full charge.<br>
+
+**Who triggers refresh?**<br>
+DRAM controller handles this.
 
 ## Sense amplifiers
 
 They are the shared buffers between the capacitor array and the outside world. <br>They are not capacitor-based — they hold values stably.<br>
-When you read a capacitor, its value is drained into the sense amplifier.<br>
+When a capacitor is read, its value is drained into the sense amplifier.<br>
 The sense amplifier can then be read by the CPU or written back to the capacitor.
 
 ## RAM Structure
@@ -48,11 +53,14 @@ Which column within that row
 Each bank has one shared set of sense amplifiers(DRAM row buffer)<br>
 We can only have one open (active) row per bank at a time.<br>
 Opening a row = draining all capacitors in that row into the sense amplifiers(DRAM row buffer)<br>
-If you need to open a different row in the same bank, you must first close the current row (write all sense amplifier values back to capacitors), then open the new row.
+If we need to open a different row in the same bank,<br>
+we must first close the current row (write all sense amplifier values back to capacitors), then open the new row.
 
 This row open/close cycle is the most expensive operation in DRAM access. It costs on the order of 100 nanoseconds.
 
-Each bank has its own sense amplifiers, You can have an active row open in bank 0 and a different active row open in bank 1 simultaneously. This lets the memory controller work with multiple banks in parallel, improving performance.
+Each bank has its own sense amplifiers,<br>
+we can have an active row open in bank 0 and a different active row open in bank 1 simultaneously.<br>
+This lets the memory controller work with multiple banks in parallel, improving performance.
 
 ## DRAM Evolution
 
@@ -68,7 +76,9 @@ The CPU never reads a single byte from the RAM, CPU always loads 64 bytes at a t
 
 ## Burst Reads
 
-The CPU does not read a single byte or a single word from RAM in isolation. When you request any address, the memory controller opens the entire DRAM row and returns a burst of 64 bytes of sequential data. This is a hardware-level behavior — you asked for one thing, you get 64 bytes whether you like it or not. This is fundamental to how cache lines work.
+The CPU does not read a single byte or a single word from RAM in isolation.<br>
+When we request any address, the memory controller opens the entire DRAM row and returns a burst of 64 bytes of sequential data. <br>
+This is a hardware-level behavior, we asked for one thing, we get 64 bytes whether like it or not. This is fundamental to how cache lines work.<br>
 
 When DDR4 reads data, it sends 64 bytes at a time and CPU needs 64 bytes at a time, so it sends enough data to fill exactly one cache line.<br>
 DDR5 able to read twice as much data in one read, 64 x 2 = 128 bytes at a time, but CPU needs 64 bytes,<br>
@@ -79,10 +89,15 @@ DDR5 has advantage under concurrent access from multiple cores. In DDR4, if one 
 
 ## Spatial Locality and the Cache Line
 
-When RAM opens a row, it is costly(draining all capacitors, filling sense amplifiers). So instead of fetching only the one value the CPU asked for, hardware fetches a full 64-byte cache line containing nearby data.<br>
-This is why sequential memory access is faster than random memory access: after one element is loaded, nearby elements are usually already available in cache. Arrays and flat buffers benefit from this.<br>
+When RAM opens a row, it is costly(draining all capacitors, filling sense amplifiers).<br>
+So instead of fetching only the one value the CPU asked for, hardware fetches a full 64-byte cache line containing nearby data.<br>
+This is why sequential memory access is faster than random memory access, after one element is loaded, nearby elements are usually already available in cache.<br>
+Arrays and flat buffers benefit from this.<br>
+
 Accessing memory in random patterns (pointer chasing, scattered struct fields, hash table lookups) forces repeated row open/close cycles. <br>That's why cache-friendly data structures (arrays, flat buffers) dramatically outperform pointer-heavy ones (linked lists, trees with heap-allocated nodes) even at the same algorithmic complexity.<br>
-One detail: programs use virtual addresses, while RAM uses physical addresses. Addresses that look adjacent to your program are usually adjacent within a page, but may not remain adjacent across page boundaries. True spatial locality requires physical adjacency, not just virtual adjacency.
+
+One detail: programs use virtual addresses, while RAM uses physical addresses.<br> Addresses that look adjacent to your program are usually adjacent within a page, but may not remain adjacent across page boundaries.<br>
+True spatial locality requires physical adjacency, not just virtual adjacency.
 
 # Cache Hierarchy in CPU
 
@@ -91,8 +106,8 @@ L2 cache, L3 cache.
 
 ## Read Path: Instruction Fetch
 
-When the CPU wants to read an instruction from memory, how does the data travel from RAM to the CPU?<br>
-Read Path: Instruction Fetch<br>
+#### When the CPU wants to read an instruction from memory, how does the data travel from RAM to the CPU?<br>
+## Read Path: Instruction Fetch<br>
 Consider a simple program executing the instruction at address 640 (virtual address, translated to physical by the MMU and page tables)<br>
 1. The program counter (PC) points to address 640.<br>
 2. The kernel asks the CPU to load the instruction at 640.<br>
@@ -105,8 +120,8 @@ If that next instruction falls within the same 64-byte cache line (which it almo
 
 ## Write Path
 
-When the CPU wants to write a value to a memory address, how does that value get stored in the DRAM cells?<br>
-Write Path<br>
+#### When the CPU wants to write a value to a memory address, how does that value get stored in the DRAM cells?<br>
+
 To write a value (e.g., write 22 to physical address 1024):<br>
 1. The CPU issues a write command to the memory controller.<br>
 2. The DRAM row containing address 1024 is opened — the entire row is drained into the sense amplifiers.<br>
@@ -155,12 +170,13 @@ struct foo {
 
 This packs into 16 bytes with minimal padding.
 
-This is not just academic. Google optimized the Linux kernel's TCP/IP stack by reordering fields in the IP header struct. The result was that more useful data fit within a single 64-byte cache line read.
+This is not just academic.<br>
+Google optimized the Linux kernel's TCP/IP stack by reordering fields in the IP header struct. The result was that more useful data fit within a single 64-byte cache line read.
 
 # Why virtual memory exists?
 
 Memory allocated to a process must be contiguous, as process loads and unload gaps form. This is  Fragmentation.<br>
-External fragmentation: Free memory exists, but it is not contiguous.<br>
+**External fragmentation:** Free memory exists, but it is not contiguous.<br>
 Memory Layout:
 
 ```
@@ -173,12 +189,13 @@ Memory Layout:
 Total Free Memory = 5 KB<br>
 If a process needs 4 KB contiguous memory, it cannot be allocated because the free space is scattered into 2 KB and 3 KB chunks.
 
-Internal Fragmentation: OS allocates memory in fixed size chunks called pages(1 page = 4KB).<br>
+**Internal Fragmentation:** OS allocates memory in fixed size chunks called pages(1 page = 4KB).<br>
 If a process needs 4097 bytes, the OS allocates two 4KB pages — wasting 4095 bytes in the second page. OS doesn't know how much of the allocated block the app actually uses.
 
-Security: Without virtual memory, you'd need to coordinate exact physical addresses between processes to share data. With virtual memory, since a process cannot directly access physical memory, it cannot modify other process data.
+**Security:** Without virtual memory, you'd need to coordinate exact physical addresses between processes to share data.<br>
+With virtual memory, since a process cannot directly access physical memory, it cannot modify other process data.
 
-Not enough memory: If a program needs more memory than available RAM, it simply can't run. Virtual memory solves this via swapping.
+**Not enough memory:** If a program needs more memory than available RAM, it simply can't run. Virtual memory solves this via swapping.
 
 ## Pages and Frames
 
@@ -186,17 +203,18 @@ OS divides virtual address space into fixed-size chunks called pages(1 page = 4K
 Physical memory is divided into same-sized chunks called frames.<br>
 A virtual page maps to a physical frame.
 
-Each process has its own page table, which is stored in RAM.<br>
 Page table is a data structure that maps virtual page numbers to physical frame numbers.<br>
+Each process has its own page table, which is stored in RAM.<br>
 Because page tables live in RAM, every memory access requires a memory read just to translate the address — that's expensive.
 
 ## Translation Lookaside buffer(TLB)
 
-TLB is a hardware cache (inside the CPU) of recently-used page table entries. It caches the virtual → physical mapping so you don't need a memory read for every translation.<br>
+TLB is a hardware cache (inside the CPU) of recently-used page table entries. It caches the virtual → physical mapping so there is no need to memory read for every translation.<br>
 TLB hit: translation is instant.<br>
 TLB miss: must read page table from memory (costly)
 
-On a process context switch, the TLB must be flushed, because virtual address 1000 in process A maps somewhere completely different than virtual address 1000 in process B<br>
+On a process context switch, <br>
+the TLB must be flushed, because virtual address 1000 in process A maps somewhere completely different than virtual address 1000 in process B<br>
 Thread context switches within the same process do NOT require a TLB flush, because they share same virtual address mapping.
 
 ### Address translation flow
@@ -212,7 +230,7 @@ Memory access proceeds at the physical address
 ## Shared Memory via Virtual Memory
 
 Multiple virtual pages (from different processes) can map to the same physical frame.<br>
--> Same program, multiple instances: If you spawn 5 copies of a program, some portion of the memory is shared. (What happens if you run a same file multiple times?)<br>
+-> Same program, multiple instances: If we spawn 5 copies of a program, some portion of the memory is shared. (What happens if we run a same file multiple times?)<br>
 -> IPC shared memory: Processes explicitly share a region by mapping their virtual pages to the same frames.<br>
 -> Forked processes: On `fork()`, parent and child share all physical frames initially (zero copy). Reads are free. Writes trigger copy-on-write.
 
@@ -220,7 +238,9 @@ Multiple virtual pages (from different processes) can map to the same physical f
 
 When a process `forks()`, Child process inherits all parent's virtual → physical mappings<br>
 No data is actually copied<br>
-Child and parent can read from the same page, but if any of the child or parent process writes to a shared page, the OS copies that page to a new physical frame and updates the writing process's page table entry to point to the new frame.<br>
+Child and parent can read from the same page, <br>
+but if any of the child or parent process writes to a shared page, <br>
+the OS copies that page to a new physical frame and updates the writing process's page table entry to point to the new frame.<br>
 Real world example: Redis persistence: To persist data without halting writes, Redis forks the main process.
 
 ## Swapping(Paging to Disk)
@@ -239,9 +259,13 @@ Page fault causes slowdown, this is Thrashing.
 
 # Direct Memory Access (DMA)
 
-Normally, any I/O operation goes through the CPU. Peripheral triggers an interrupt, CPU switches to kernel mode, executes the Interrupt Service Routine (ISR), ISR reads data from the peripheral's buffer into CPU cache, CPU writes data to destination memory address.<br>
+Normally, any I/O operation goes through the CPU. <br>
+Peripheral triggers an interrupt, CPU switches to kernel mode, executes the Interrupt Service Routine (ISR), <br>
+ISR reads data from the peripheral's buffer into CPU cache, CPU writes data to destination memory address.<br>
 CPU acts as a bridge between Peripheral and RAM.<br>
-For small operations like keyboard or mouse input, this is fine. But for large transfers network packets arriving at a NIC, reading a big file from disk, routing everything through the CPU is wasteful because CPU isn't doing any computation on the data. It's just moving bytes.<br>
+For small operations like keyboard or mouse input, this is fine. <br>
+But for large transfers network packets arriving at a NIC, reading a big file from disk, <br>
+routing everything through the CPU is wasteful because CPU isn't doing any computation on the data. It's just moving bytes.<br>
 DMA Controller is a hardware that allows peripherals (NIC, disk, USB controllers) to transfer data directly to and from RAM without routing that data through the CPU.
 
 Kernel is responsible for initializing DMA operations and allocate physical address(not virtual address) to the DMA controller.<br>
@@ -252,10 +276,13 @@ When complete, DMA controller interrupts the CPU to signal completion.
 Every peripheral works on interrupt.<br>
 Keyboard writes the keystroke to its internal buffer, and issues an interrupt to CPU.<br>
 CPU pauses current process, switches to kernel mode and run the ISR, a Kernel function.<br>
-Mouse input has highest input priority, When a CPU-hungry process starves the interrupt handler, you see mouse lag and jitter. That's the interrupt not executing in time.
+Mouse input has highest input priority, When a CPU-hungry process starves the interrupt handler, you see mouse lag and jitter. <br>
+That's the interrupt not executing in time.
 
-DMA only makes sense for large transfer, like when NIC receiving bulk network data, disk reads/writes of large files, The initialization cost (buffer allocation, address) is paid once, and you transfer MBs or GBs with no CPU involvement.<br>
+DMA only makes sense for large transfer, like when NIC receiving bulk network data, disk reads/writes of large files,<br>
+The initialization cost (buffer allocation, address) is paid once, and you transfer MBs or GBs with no CPU involvement.<br>
 DMA does not make sense for Keyboard, mouse, single-byte events.
 
 NICs use DMA to write incoming packets directly to kernel ring buffers in RAM.<br>
-but DMA only moves the network packet between the NIC and RAM. The CPU still performs most of the meaningful processing, like processing network protocol, TLS handshake, HTTPS decryption, parsing http request
+but DMA only moves the network packet between the NIC and RAM. <br>
+The CPU still performs most of the meaningful processing, like processing network protocol, TLS handshake, HTTPS decryption, parsing http request
